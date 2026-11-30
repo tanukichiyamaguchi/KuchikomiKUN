@@ -244,7 +244,13 @@
                 <div class="writing-style-section">
                     <label class="form-label">口コミの文体</label>
                     <div class="writing-style-buttons" id="writingStyleButtons">
-                        <button type="button" class="style-btn selected" data-value="polite">
+                        <!-- おまかせ（初期値）: 毎回いろいろな書き手のタイプで作る -->
+                        <button type="button" class="style-btn style-btn-auto selected" data-value="auto">
+                            <span class="style-icon">🌈</span>
+                            <span class="style-label">おまかせ</span>
+                            <span class="style-desc">毎回いろいろな文体で作ります</span>
+                        </button>
+                        <button type="button" class="style-btn" data-value="polite">
                             <span class="style-icon">🎀</span>
                             <span class="style-label">丁寧</span>
                             <span class="style-desc">敬語調</span>

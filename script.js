@@ -41,7 +41,7 @@ const state = {
     editedReview: '',
     isLowRating: false,       // 星2以下かどうか
     reviewLength: 'medium',   // 口コミ文字量（short/medium/long）
-    writingStyle: 'polite',   // 口コミ文体（polite/casual/emotional/objective/friendly/simple）
+    writingStyle: 'auto',     // 口コミ文体（auto=おまかせ/polite/casual/emotional/objective/friendly/simple）
     generationSeq: 0,         // AI生成リクエストの通し番号（古い応答を捨てるため）
     pendingGenerationKey: '', // 生成中の入力内容
     lastGenerationKey: ''     // 最後に生成できたときの入力内容

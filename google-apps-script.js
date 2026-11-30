@@ -67,48 +67,32 @@ const TOPIC_COUNTS = {
   long: [3, 5]
 };
 
-// 文体（お客様が選択）
-// 言い回しの例を書くと、どの口コミにも同じ言い回しが入ってしまうため、例は書かない
-// どの文体でも、大げさな表現・絵文字は使わない（共通のルールはシステムプロンプトに書く）
-const WRITING_STYLES = {
-  polite: {
-    label: '丁寧な敬語調',
-    guide: '「です・ます」調の丁寧な言葉づかいで、落ち着いた文章にする。'
-  },
-  casual: {
-    label: 'カジュアルな口語調',
-    guide: '友達に話すような、くだけた言葉づかいにする（「です・ます」は使わない）。'
-  },
-  emotional: {
-    label: '感情豊かな表現',
-    guide: '素直な気持ちが伝わる書き方にする。ただし大げさな言葉は使わない。'
-  },
-  objective: {
-    label: '冷静で客観的な評価',
-    guide: '感情表現は控えめにして、良かった点を淡々と書く。'
-  },
-  friendly: {
-    label: '親しみやすい話し言葉',
-    guide: '「です・ます」調で、かしこまりすぎない、やわらかい話し言葉にする。'
-  },
-  simple: {
-    label: 'シンプルで短文中心',
-    guide: '一文を短くして、要点だけを書く。箇条書きにはしない。'
-  }
+// 書き手のタイプ（毎回ランダムに選ぶ）。どんな人が書いたかで、口調・記号の使い方・文の長さが変わり、
+// 同じような回答でも、別々の人が書いたような口コミになる
+// brief: true のタイプは短く書く人なので、文字数の目安は選んだ文字量の中で一番短いものにする
+// 絵文字（😊 のような絵の文字）は、投稿先によっては表示されないおそれがあるため使わず、♪・☆・顔文字までにする
+const PERSONAS = {
+  cheerful: { label: '明るく元気', text: '明るく元気な人。「です・ます」に話し言葉がまざる。「！」を2〜3回、「♪」か「☆」を1回くらい使う' },
+  warm: { label: 'ていねいで感じがいい', text: 'ていねいで感じのよい人。「です・ます」調で、うれしかった気持ちを素直に書く。「！」を1〜2回使う' },
+  calm: { label: '落ち着いた大人', text: '落ち着いた大人の人。「です・ます」調で、やわらかく書く。記号はほとんど使わない' },
+  chatty: { label: '話し言葉', text: '話すように書く人。「です・ます」調の話し言葉で、思ったことを思った順に書く。「！」を1〜2回使う' },
+  brief: { label: '短め', text: '短めに書く人。言いたいことだけを、少ない文で書く。最後に「！」を1つ付けてもよい', brief: true },
+  plain: { label: '淡々と', text: '感想を淡々と書く人。「です・ます」調で、良かった点を具体的に書く。記号は使わない' },
+  kaomoji: { label: '顔文字', text: '顔文字を使う人。「です・ます」調で、文末に顔文字（(^^)、(*^^*)、(^_^) など）を1〜2個使う' },
+  casual: { label: 'タメ口', text: '友達に話すような口調の人。「です・ます」は使わず、くだけた言葉で書く。「！」も使う' },
+  casualHigh: { label: 'テンション高めのタメ口', text: 'テンション高めで、友達に話すような口調の人。「です・ます」は使わず、「！」を多めに、「〜」や「笑」も使う' }
 };
 
-// 書き方のくせ（毎回ランダムに選ぶ。どの口コミも同じ人が書いたような調子にならないようにするため）
-const VOICES = {
-  short: '一文を短めにして、言い切る文を重ねる',
-  long: '読点で文をつなぎ、少し長めの文で書く',
-  pointFirst: '最初に一番伝えたいことを短く書き、そのあとに理由を書く',
-  talk: '感じたことを、人に話すときのような順番で書く',
-  plain: '飾らずに、要点だけを書く'
-};
-// 文体と合わないくせは選ばない（例：「シンプル」なのに長い文で書く、など）。ここにない文体は全部から選ぶ
-const VOICES_BY_STYLE = {
-  simple: ['short', 'pointFirst', 'plain'],
-  objective: ['short', 'long', 'pointFirst', 'plain']
+// 文体（お客様が選択）と、その文体で選ぶ書き手のタイプ
+// 「おまかせ」（初期値）はすべてのタイプから選ぶので、多くのお客様の口コミがいろいろな文体になる
+const WRITING_STYLES = {
+  auto: { label: 'おまかせ', personas: Object.keys(PERSONAS) },
+  polite: { label: '丁寧', personas: ['warm', 'calm', 'plain'] },
+  casual: { label: 'カジュアル', personas: ['casual', 'casualHigh'] },
+  emotional: { label: '感情豊か', personas: ['cheerful', 'warm', 'kaomoji'] },
+  objective: { label: '客観的', personas: ['plain', 'calm'] },
+  friendly: { label: '親しみ', personas: ['chatty', 'cheerful', 'warm'] },
+  simple: { label: 'シンプル', personas: ['brief'] }
 };
 
 // 改行の入れ方（毎回ランダムに選ぶ）
@@ -154,10 +138,10 @@ const ENDING_REMINDER = '特に、「〜んです」「〜なんです」「〜�
 // 書き出し・締め方の候補（毎回ランダムに選んで AI に渡す。pickComposition を参照）
 const OPENING_MENU = 'メニューの話から書き始める';
 const OPENING_COMMENT = 'お客様のひとことの内容から書き始める';
-const OPENING_OVERALL = '全体の満足度から書き始める';
+const OPENING_OVERALL = '満足した気持ちから書き始める';
 const ENDING_NONE = '締めのあいさつや、まとめの一文は付けずに終える';
 const ENDING_THANKS = '最後に、お礼を一言書いて終える';
-const ENDING_SATISFIED = '最後に、満足していることを短く書いて締める';
+const ENDING_SATISFIED = '最後に、満足した気持ちを一言で書いて終える';
 
 // お客様のひとこと（任意の自由記述）の最大文字数。画面側の入力欄（maxlength）と同じにする
 const COMMENT_MAX_LENGTH = 200;
@@ -166,9 +150,9 @@ const COMMENT_MAX_LENGTH = 200;
 const REVIEW_SYSTEM_PROMPT = `あなたは、まつ毛・眉毛サロンを利用したお客様が、GoogleマップやHot Pepper Beautyに投稿する口コミの下書きを書くお手伝いをしています。
 お客様はアンケートに答えています（施術メニュー、総合満足度、良かった点、任意の「ひとこと感想」）。その回答だけをもとに、お客様本人の視点（一人称）で口コミの下書きを書いてください。お客様は下書きを読み、必要に応じて手直ししてから投稿します。
 
-この下書きの目的は、お客様が実際に答えた内容を、その人が自分で書いたような自然な文章にすることです。回答にない話を足したり大げさに書いたりすると、お客様の本当の感想ではなくなり、読む人にも宣伝のように見えてしまいます。
+この下書きの目的は、お客様が実際に答えた内容を、その人が自分で書いたような、人間らしい温かみのある文章にすることです。回答にない話を足したり大げさに書いたりすると、お客様の本当の感想ではなくなり、読む人にも宣伝のように見えてしまいます。
 
-また、このお店では多くのお客様が同じような項目を選びます。どの口コミも同じ順番・同じ言い回し・同じ調子で書かれていると、同じ人が書いたように見えて不自然です。<composition> で毎回指定する書き方（書く話題、書き出し、締め方、書き方のくせ、改行、使わない言い回し）に沿って、一人ひとり違う口コミにしてください。
+また、このお店では多くのお客様が同じような項目を選びます。どの口コミも同じ順番・同じ言い回し・同じ調子で書かれていると、同じ人が書いたように見えて不自然です。毎回指定する「書き手のタイプ」になりきり、<composition> の書き方（書く話題、書き出し、締め方、改行、使わない言い回し）に沿って、一人ひとり違う人が書いたような口コミにしてください。
 
 <content_rules>
 - 書いてよいのは <customer_input> にある内容だけです。
@@ -176,11 +160,12 @@ const REVIEW_SYSTEM_PROMPT = `あなたは、まつ毛・眉毛サロンを利�
   - 施術メニュー
   - 書く話題として渡された内容
   - 総合満足度は、文章全体の温度感で表す（5ならとても満足、4なら満足、3なら控えめな好印象、くらい）。「満足しています」と毎回書く必要はありません。
-- 書く話題は、意味が変わらない範囲で、自分の言葉に言い換えてかまいません（例：「店内が清潔」→「お店がきれい」、「技術が丁寧」→「施術が丁寧」）。メニューに合わせた言い方にしてもかまいません（例：まつ毛パーマで「仕上がりがきれい」→「まつ毛がきれいに上がった」）。
+- 書く話題はアンケートの選択肢の言葉なので、そのまま使うと硬く冷たい文章になります。意味が変わらない範囲で、ふだんの言葉に言い換えてください（例：「価格が適切」→「お値段も手頃」「この値段なら納得」、「スタッフの対応が良い」→「スタッフさんが優しい」「感じのいいスタッフさん」、「店内が清潔」→「お店がきれい」）。メニューに合わせた言い方にしてもかまいません（例：まつ毛パーマで「仕上がりがきれい」→「まつ毛がきれいに上がった」）。
+- 良かったことに、「うれしい」「よかった」のような素直な気持ちを添えるのはかまいません。
 - ただし、回答（ひとことを含む）にない出来事・効果・感想・細かい描写は足さないでください。たとえば次のような内容は、回答になければ書きません。
   - 施術中の様子や、仕上がりの細かい描写（「根元からぐんと立ち上がった」など）
   - 施術後の変化や効果（「目元の印象が変わった」「メイクが楽になった」「周りに褒められた」など）
-  - 感情や反応（「びっくりした」「感動した」など）
+  - 回答からは分からない大きな感情や反応（「びっくりした」「感動した」など）
   - 来店のきっかけ、来店回数、スタッフの名前、価格や時間などの数字、他店との比較
   - 「また行きたい」「リピートします」「おすすめです」など、今後の予定や、人へのすすめ
 - お客様のひとことは、お客様自身の言葉です。言い回しや口調をできるだけ生かし、意味を変えないでください。誤字を直したり、文体に合わせて語尾を整えたりする程度はかまいません。ひとことに書かれている内容（施術後の変化、スタッフの名前など）は使ってかまいません。
@@ -193,15 +178,15 @@ const REVIEW_SYSTEM_PROMPT = `あなたは、まつ毛・眉毛サロンを利�
 </content_rules>
 
 <tone_rules>
-- ふだん人が口コミに書くような、普通の言葉で書きます。
-- 整いすぎた文章にしないでください。導入・本文・まとめがきれいにそろった構成や、すべての文が同じ長さ・同じ語尾の文章、「特に」「全体的に」「総合的に」のようなまとめの言葉を重ねた文章は、AIが書いたように見えます。
-- 大げさな言葉や、広告・決まり文句のような言い回しは使いません。たとえば「感動」「最高」「大満足」「驚くほど」「劇的」「完璧」「まさに」「心から」「ぐんと」「〜すること間違いなし」「〜したい方にぴったり」「〜に出会えました」「〜がポイント」「〜が魅力」「素敵な時間を過ごせました」のような表現です。
+- 実際のお客様が書いたような、人間らしい口コミにします。<requested_style> の「書き手のタイプ」になりきって、その人らしい口調・言葉選び・記号の使い方で書いてください。
+- 「！」「♪」「☆」「〜」や顔文字は、書き手のタイプに合わせて使ってかまいません。絵文字（😊 のような絵の文字）は、投稿先によっては表示されないおそれがあるため使いません。
+- 整いすぎた文章にしないでください。導入・本文・まとめがきれいにそろった構成や、すべての文が同じ長さ・同じ語尾の文章、「特に」「全体的に」「総合的に」「まず」「それから」のような、まとめたり順番を示したりする言葉を重ねた文章は、AIが書いたように見えます。
+- 広告や決まり文句のような言い回しは使いません。たとえば「感動」「劇的」「驚くほど」「完璧」「まさに」「心から」「ぐんと」「〜すること間違いなし」「〜したい方にぴったり」「〜に出会えました」「〜がポイント」「〜が魅力」「素敵な時間を過ごせました」のような表現です。「最高」「大満足」は、使っても1回までにします。
 - 「〜んです」「〜なんです」「〜ですよね」のような、説明したり語りかけたりする語尾は使いません（例：「良かったんです」ではなく「良かったです」）。
-- 「〜の仕上がり。」のように、名詞で終わる文（体言止め）は使いません。
-- 「本当に」「とても」などの強調する言葉は、使っても1回までにします。
-- 絵文字、顔文字、「✨」のような記号は使いません。「！」も使わないか、使っても1回までにします。
+- 「〜の仕上がり。」「〜な空間。」のような、広告のコピーのような体言止めは使いません。
+- 同じ言葉や言い回しを、1つの口コミの中で何度もくり返さないでください。
 - 書く話題を、一つずつ同じ形の文で並べないでください（チェックリストを読み上げたような文章になるため）。
-- <composition> の指示（書き出し、締め方、書き方のくせ、改行、使わない言い回し）と、指定された文体に従ってください。
+- <composition> の指示（書き出し、締め方、改行、使わない言い回し）に従ってください。
 </tone_rules>
 
 <output_format>
@@ -285,7 +270,7 @@ function doGet(e) {
         result = {
           status: 'ok',
           message: 'KATEstageLASH Review System API is running',
-          version: '3.2',
+          version: '3.3',
           aiModel: CLAUDE_MODEL,
           aiEffort: CLAUDE_EFFORT,
           apiKeyConfigured: !!PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY')
@@ -374,7 +359,7 @@ function parseGenerateParams(params) {
       .trim()
       .substring(0, COMMENT_MAX_LENGTH),
     reviewLength: has(REVIEW_LENGTHS, p.reviewLength) ? p.reviewLength : 'medium',
-    writingStyle: has(WRITING_STYLES, p.writingStyle) ? p.writingStyle : 'polite'
+    writingStyle: has(WRITING_STYLES, p.writingStyle) ? p.writingStyle : 'auto'
   };
 }
 
@@ -396,7 +381,7 @@ function generateReviewWithAI(data, composition) {
   const startedAt = Date.now();
   const plan = composition || pickComposition(data);
   Logger.log('書き方: 話題=' + (data.comment ? 'ひとこと＋' : '') + plan.topics.join('・') +
-    ' / 書き出し=' + plan.opening + ' / 締め=' + plan.ending + ' / くせ=' + plan.voice +
+    ' / 書き出し=' + plan.opening + ' / 締め=' + plan.ending + ' / タイプ=' + PERSONAS[plan.persona].label +
     ' / 改行=' + plan.lineBreak + ' / 約' + plan.length + '文字');
   const userMessage = createReviewUserMessage(data, plan);
   const first = requestReview(apiKey, userMessage, 2);
@@ -532,11 +517,11 @@ function extractReview(result) {
 }
 
 /**
- * 口コミの書き方（書く話題・書き出し・締め方・書き方のくせ・改行・使わない言い回し・長さ）を、毎回ランダムに決める
+ * 口コミの書き方（書く話題・書き出し・締め方・書き手のタイプ・改行・使わない言い回し・長さ）を、毎回ランダムに決める
  * 同じ項目を選んだお客様どうしでも、同じような文章にならないようにするため。
  * 話題や書き出しの候補は、そのお客様の回答にあるものだけから選ぶ（回答にない話を書かせない）
  * @param {Object} data - parseGenerateParams() で整えた入力内容
- * @returns {Object} - { topics, opening, ending, voice, lineBreak, avoid, length }
+ * @returns {Object} - { topics, opening, ending, persona, lineBreak, avoid, length }
  */
 function pickComposition(data) {
   // 書く話題: 選ばれた「良かった点」からランダムに数個。足りなければ、4以上をつけた評価の項目で補う
@@ -554,7 +539,7 @@ function pickComposition(data) {
   // 書き出し（同じものを2回入れているのは、選ばれやすくするため）
   const openings = [OPENING_MENU];
   if (topics.length > 0) {
-    const fromTopic = '「' + topics[0] + '」の話から書き始める';
+    const fromTopic = '「' + topics[0] + '」についての感想から書き始める';
     openings.push(fromTopic, fromTopic);
   }
   if (data.comment) openings.push(OPENING_COMMENT, OPENING_COMMENT);
@@ -566,16 +551,18 @@ function pickComposition(data) {
   if (data.overall >= 4 && opening !== OPENING_OVERALL) endings.push(ENDING_SATISFIED);
   const ending = pickRandom(endings);
 
-  const voiceKeys = VOICES_BY_STYLE[data.writingStyle] || Object.keys(VOICES);
+  // 書き手のタイプ（お客様が選んだ文体の中から。おまかせなら全タイプから）
+  const persona = pickRandom(WRITING_STYLES[data.writingStyle].personas);
+  const targets = LENGTH_TARGETS[data.reviewLength];
 
   return {
     topics: topics,
     opening: opening,
     ending: ending,
-    voice: VOICES[pickRandom(voiceKeys)],
+    persona: persona,
     lineBreak: pickRandom(LINE_BREAKS),
     avoid: shuffleList(COMMON_PHRASES).slice(0, AVOID_PHRASE_COUNT),
-    length: pickRandom(LENGTH_TARGETS[data.reviewLength])
+    length: PERSONAS[persona].brief ? targets[0] : pickRandom(targets)
   };
 }
 
@@ -609,7 +596,6 @@ function randomInt(min, max) {
  */
 function createReviewUserMessage(data, composition) {
   const plan = composition || pickComposition(data);
-  const style = WRITING_STYLES[data.writingStyle];
   const hasTopics = plan.topics.length > 0;
 
   const commentLine = data.comment
@@ -635,14 +621,12 @@ function createReviewUserMessage(data, composition) {
 - 書く内容: ${whatToWrite}
 - 書き出し: ${plan.opening}
 - 締め方: ${plan.ending}
-- 書き方のくせ: ${plan.voice}
 - 改行: ${plan.lineBreak}
 - 今回は使わない言い回し: ${avoid}（お客様のひとことにある言葉は除く）
 </composition>
 
 <requested_style>
-文体: ${style.label}
-文体の特徴: ${style.guide}
+書き手のタイプ: ${PERSONAS[plan.persona].text}
 文字数の目安: 約${plan.length}文字（材料が少なければ、これより短くてかまいません）
 </requested_style>
 
@@ -815,7 +799,7 @@ function sendDailyReport() {
 /**
  * AI生成テスト用関数
  * GASエディタでこの関数を選んで「実行」→「実行ログ」に生成された口コミが表示されます
- * 同じ回答で3回、ひとこと感想ありで1回、合計4つ作り、文章が毎回変わることを確かめられます
+ * 文体「おまかせ」・同じ回答で4回、ひとこと感想ありで1回、合計5つ作り、文章が毎回変わることを確かめられます
  */
 function testAIGeneration() {
   const answers = {
@@ -827,13 +811,14 @@ function testAIGeneration() {
     value: '4',
     goodPoints: '仕上がりがきれい,カウンセリングが良かった,スタッフの対応が良い,店内が清潔,価格が適切',
     reviewLength: 'medium',
-    writingStyle: 'polite'
+    writingStyle: 'auto'
   };
   const runs = [
     { title: '1回目（ひとこと感想なし）', comment: '' },
     { title: '2回目（1回目と同じ回答）', comment: '' },
     { title: '3回目（1回目と同じ回答）', comment: '' },
-    { title: '4回目（同じ回答＋ひとこと感想あり）', comment: '朝のビューラーがいらなくなりそうでうれしい。担当の方が話しやすかった' }
+    { title: '4回目（1回目と同じ回答）', comment: '' },
+    { title: '5回目（同じ回答＋ひとこと感想あり）', comment: '朝のビューラーがいらなくなりそうでうれしい。担当の方が話しやすかった' }
   ];
 
   const reviews = [];
@@ -846,7 +831,8 @@ function testAIGeneration() {
     Logger.log(result.status === 'success'
       ? '作成された口コミ:\n' + result.review
       : '失敗: ' + JSON.stringify(result));
-    reviews.push('【' + run.title + '】\n' + (result.status === 'success' ? result.review : '（失敗）'));
+    reviews.push('【' + run.title + '／書き手のタイプ: ' + PERSONAS[composition.persona].label + '】\n' +
+      (result.status === 'success' ? result.review : '（失敗）'));
   });
 
   // 最後に、作られた口コミだけを並べて表示する（見比べやすくするため）

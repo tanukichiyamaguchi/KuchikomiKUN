@@ -1257,6 +1257,24 @@ body {
     color: var(--gold-600);
 }
 
+/* 「おまかせ」（初期値）は横いっぱいに表示 */
+.style-btn.style-btn-auto {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--space-sm);
+    min-height: 52px;
+}
+
+.style-btn-auto .style-icon {
+    margin-bottom: 0;
+}
+
+.style-btn-auto .style-desc {
+    font-size: 0.6875rem;
+    margin-top: 0;
+}
+
 @media (hover: hover) {
     .style-btn:hover:not(.selected) {
         border-color: var(--gold-300);
