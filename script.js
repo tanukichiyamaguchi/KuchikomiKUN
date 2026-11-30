@@ -31,6 +31,7 @@ const state = {
     },
     selectedMenu: '',
     goodPoints: [],           // 良かったポイント（複数選択）
+    comment: '',              // ひとこと感想（任意の自由記述。AIが口コミ例の中心にする）
     staffIssues: [],          // スタッフ対応の問題点
     returnPossibility: '',    // 再来店の可能性
     dissatisfaction: '',      // 不満点（自由記述）
@@ -72,6 +73,7 @@ const elements = {
     feedbackSection: document.getElementById('feedbackSection'),
     goodPointsButtons: document.getElementById('goodPointsButtons'),
     goodPointsButtonsLow: document.getElementById('goodPointsButtonsLow'),
+    customerComment: document.getElementById('customerComment'),
     staffIssueButtons: document.getElementById('staffIssueButtons'),
     returnButtons: document.getElementById('returnButtons'),
     dissatisfactionText: document.getElementById('dissatisfactionText'),
@@ -583,6 +585,13 @@ function initializeEventListeners() {
         });
     }
 
+    // ひとこと感想（任意）
+    if (elements.customerComment) {
+        elements.customerComment.addEventListener('input', () => {
+            state.comment = elements.customerComment.value;
+        });
+    }
+
     // Feedback text inputs
     if (elements.dissatisfactionText) {
         elements.dissatisfactionText.addEventListener('input', () => {
@@ -920,6 +929,7 @@ function getGenerationKey() {
         state.selectedMenu,
         state.ratings,
         state.goodPoints,
+        state.comment.trim(),
         state.reviewLength,
         state.writingStyle
     ]);
@@ -1016,7 +1026,7 @@ function generateReviewWithGAS() {
             }
         };
 
-        // URLパラメータを構築（良かったポイント、文字量、文体を含める）
+        // URLパラメータを構築（良かったポイント、ひとこと感想、文字量、文体を含める）
         const params = new URLSearchParams({
             callback: callbackName,
             action: 'generate',
@@ -1027,6 +1037,7 @@ function generateReviewWithGAS() {
             atmosphere: state.ratings.atmosphere,
             value: state.ratings.value,
             goodPoints: state.goodPoints.join(','),
+            comment: state.comment.trim(),
             reviewLength: state.reviewLength,
             writingStyle: state.writingStyle
         });

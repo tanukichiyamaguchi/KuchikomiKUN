@@ -1463,6 +1463,29 @@ body {
     margin-top: var(--space-sm);
 }
 
+/* ひとこと感想（任意） - Step 2 */
+.comment-section {
+    margin: var(--space-lg) 0;
+}
+
+.comment-hint {
+    font-size: 0.8125rem;
+    color: var(--gray-500);
+    line-height: 1.6;
+    margin-bottom: var(--space-sm);
+}
+
+.review-textarea.comment-textarea {
+    min-height: 96px;
+}
+
+.optional {
+    color: var(--gray-500);
+    font-size: 0.6875rem;
+    margin-left: var(--space-xs);
+    font-weight: 500;
+}
+
 .free-review-notice {
     background: var(--gray-50);
     border-radius: var(--radius-md);
