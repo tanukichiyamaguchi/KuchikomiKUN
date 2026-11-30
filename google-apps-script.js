@@ -45,12 +45,17 @@ const CLAUDE_EFFORT = 'high';  // 考える深さ: low / medium / high / xhigh /
 const CLAUDE_API_URL = 'https://api.anthropic.com/v1/messages';
 const CLAUDE_API_VERSION = '2026-10-21';
 
-// 文字量（お客様が選択）
+// 文字量。お客様は選ばず、通常は auto（毎回ランダムに決める）
+// short / medium / long は、以前の画面から届いた場合のために残している
 const REVIEW_LENGTHS = {
+  auto: 'おまかせ',
   short: '80〜150文字程度',
   medium: '150〜250文字程度',
   long: '300〜500文字程度'
 };
+
+// 文字量が auto のときに選ぶ候補（同じものを複数入れて、普通を選ばれやすくしている）
+const AUTO_LENGTHS = ['short', 'medium', 'medium', 'long'];
 
 // 文字量ごとの、今回の文字数の目安の候補（毎回この中から選び、口コミの長さにも変化をつける）
 const LENGTH_TARGETS = {
@@ -83,8 +88,8 @@ const PERSONAS = {
   casualHigh: { label: 'テンション高めのタメ口', text: 'テンション高めで、友達に話すような口調の人。「です・ます」は使わず、「！」や「〜」「笑」も使う' }
 };
 
-// 文体（お客様が選択）と、その文体で選ぶ書き手のタイプ
-// 「おまかせ」（初期値）はすべてのタイプから選ぶので、多くのお客様の口コミがいろいろな文体になる
+// 文体と、その文体で選ぶ書き手のタイプ。お客様は選ばず、通常は auto（すべてのタイプから毎回選ぶ）
+// ほかの文体は、以前の画面から届いた場合のために残している
 const WRITING_STYLES = {
   auto: { label: 'おまかせ', personas: Object.keys(PERSONAS) },
   polite: { label: '丁寧', personas: ['warm', 'calm', 'plain'] },
@@ -278,7 +283,7 @@ function doGet(e) {
         result = {
           status: 'ok',
           message: 'KATEstageLASH Review System API is running',
-          version: '3.5',
+          version: '3.6',
           aiModel: CLAUDE_MODEL,
           aiEffort: CLAUDE_EFFORT,
           apiKeyConfigured: !!PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY')
@@ -366,7 +371,7 @@ function parseGenerateParams(params) {
       .replace(/\s+/g, ' ')
       .trim()
       .substring(0, COMMENT_MAX_LENGTH),
-    reviewLength: has(REVIEW_LENGTHS, p.reviewLength) ? p.reviewLength : 'medium',
+    reviewLength: has(REVIEW_LENGTHS, p.reviewLength) ? p.reviewLength : 'auto',
     writingStyle: has(WRITING_STYLES, p.writingStyle) ? p.writingStyle : 'auto'
   };
 }
@@ -529,7 +534,7 @@ function extractReview(result) {
  * 同じ項目を選んだお客様どうしでも、同じような文章にならないようにするため。
  * 話題や書き出しの候補は、そのお客様の回答にあるものだけから選ぶ（回答にない話を書かせない）
  * @param {Object} data - parseGenerateParams() で整えた入力内容
- * @returns {Object} - { topics, opening, ending, persona, lineBreak, avoid, length }
+ * @returns {Object} - { topics, opening, ending, persona, lineBreak, avoid, lengthKey, length }
  */
 function pickComposition(data) {
   // 書く話題: 選ばれた「良かった点」からランダムに数個。足りなければ、4以上をつけた評価の項目で補う
@@ -538,7 +543,9 @@ function pickComposition(data) {
     .filter(key => data[key] >= 4)
     .filter(key => !RATING_TOPICS[key].sameAs.some(point => data.goodPoints.indexOf(point) !== -1))
     .map(key => RATING_TOPICS[key].topic));
-  const range = TOPIC_COUNTS[data.reviewLength];
+  // 文字量（auto なら毎回ランダム）。話題の数と文字数の目安は、決まった文字量に合わせる
+  const lengthKey = data.reviewLength === 'auto' ? pickRandom(AUTO_LENGTHS) : data.reviewLength;
+  const range = TOPIC_COUNTS[lengthKey];
   let count = randomInt(range[0], range[1]);
   if (data.comment) count -= 1;  // ひとことがあれば、その分ほかの話題を減らす
   if (!data.comment) count = Math.max(1, count);
@@ -561,7 +568,7 @@ function pickComposition(data) {
 
   // 書き手のタイプ（お客様が選んだ文体の中から。おまかせなら全タイプから）
   const persona = pickRandom(WRITING_STYLES[data.writingStyle].personas);
-  const targets = LENGTH_TARGETS[data.reviewLength];
+  const targets = LENGTH_TARGETS[lengthKey];
 
   return {
     topics: topics,
@@ -570,6 +577,7 @@ function pickComposition(data) {
     persona: persona,
     lineBreak: pickRandom(LINE_BREAKS),
     avoid: shuffleList(COMMON_PHRASES).slice(0, AVOID_PHRASE_COUNT),
+    lengthKey: lengthKey,
     length: PERSONAS[persona].brief ? targets[0] : pickRandom(targets)
   };
 }
@@ -807,7 +815,7 @@ function sendDailyReport() {
 /**
  * AI生成テスト用関数
  * GASエディタでこの関数を選んで「実行」→「実行ログ」に生成された口コミが表示されます
- * 文体「おまかせ」・同じ回答で4回、ひとこと感想ありで1回、合計5つ作り、文章が毎回変わることを確かめられます
+ * 同じ回答で4回、ひとこと感想ありで1回、合計5つ作り、文体や長さが毎回変わることを確かめられます
  */
 function testAIGeneration() {
   const answers = {
@@ -817,9 +825,8 @@ function testAIGeneration() {
     service: '5',
     atmosphere: '4',
     value: '4',
-    goodPoints: '仕上がりがきれい,カウンセリングが良かった,スタッフの対応が良い,店内が清潔,価格が適切',
-    reviewLength: 'medium',
-    writingStyle: 'auto'
+    goodPoints: '仕上がりがきれい,カウンセリングが良かった,スタッフの対応が良い,店内が清潔,価格が適切'
+    // 文体・文字量は画面と同じく指定しない（GASが毎回決める）
   };
   const runs = [
     { title: '1回目（ひとこと感想なし）', comment: '' },
@@ -839,7 +846,8 @@ function testAIGeneration() {
     Logger.log(result.status === 'success'
       ? '作成された口コミ:\n' + result.review
       : '失敗: ' + JSON.stringify(result));
-    reviews.push('【' + run.title + '／書き手のタイプ: ' + PERSONAS[composition.persona].label + '】\n' +
+    reviews.push('【' + run.title + '／書き手のタイプ: ' + PERSONAS[composition.persona].label +
+      '／約' + composition.length + '文字】\n' +
       (result.status === 'success' ? result.review : '（失敗）'));
   });
 

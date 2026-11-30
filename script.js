@@ -40,8 +40,6 @@ const state = {
     generatedReview: '',
     editedReview: '',
     isLowRating: false,       // 星2以下かどうか
-    reviewLength: 'medium',   // 口コミ文字量（short/medium/long）
-    writingStyle: 'auto',     // 口コミ文体（auto=おまかせ/polite/casual/emotional/objective/friendly/simple）
     generationSeq: 0,         // AI生成リクエストの通し番号（古い応答を捨てるため）
     pendingGenerationKey: '', // 生成中の入力内容
     lastGenerationKey: ''     // 最後に生成できたときの入力内容
@@ -126,8 +124,6 @@ document.addEventListener('DOMContentLoaded', () => {
     initializeStarRatings();
     initializeEventListeners();
     initializeSelectionButtons();
-    initializeReviewLengthButtons();
-    initializeWritingStyleButtons();
     initializeReviewLinks();
     updateProgress();
     // Initialize active states on load
@@ -504,44 +500,6 @@ function toggleSelection(btn, stateKey) {
     }
 
     validateStep2();
-}
-
-/**
- * Initialize review length buttons
- */
-function initializeReviewLengthButtons() {
-    const reviewLengthButtons = document.getElementById('reviewLengthButtons');
-    if (!reviewLengthButtons) return;
-
-    reviewLengthButtons.querySelectorAll('.length-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            // 単一選択: 他のボタンを解除
-            reviewLengthButtons.querySelectorAll('.length-btn').forEach(b => {
-                b.classList.remove('selected');
-            });
-            btn.classList.add('selected');
-            state.reviewLength = btn.dataset.value;
-        });
-    });
-}
-
-/**
- * Initialize writing style buttons
- */
-function initializeWritingStyleButtons() {
-    const writingStyleButtons = document.getElementById('writingStyleButtons');
-    if (!writingStyleButtons) return;
-
-    writingStyleButtons.querySelectorAll('.style-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            // 単一選択: 他のボタンを解除
-            writingStyleButtons.querySelectorAll('.style-btn').forEach(b => {
-                b.classList.remove('selected');
-            });
-            btn.classList.add('selected');
-            state.writingStyle = btn.dataset.value;
-        });
-    });
 }
 
 // =====================================================
@@ -929,9 +887,7 @@ function getGenerationKey() {
         state.selectedMenu,
         state.ratings,
         state.goodPoints,
-        state.comment.trim(),
-        state.reviewLength,
-        state.writingStyle
+        state.comment.trim()
     ]);
 }
 
@@ -1026,7 +982,7 @@ function generateReviewWithGAS() {
             }
         };
 
-        // URLパラメータを構築（良かったポイント、ひとこと感想、文字量、文体を含める）
+        // URLパラメータを構築（文体と文字量はお客様が選ばず、GAS側で毎回決める）
         const params = new URLSearchParams({
             callback: callbackName,
             action: 'generate',
@@ -1037,9 +993,7 @@ function generateReviewWithGAS() {
             atmosphere: state.ratings.atmosphere,
             value: state.ratings.value,
             goodPoints: state.goodPoints.join(','),
-            comment: state.comment.trim(),
-            reviewLength: state.reviewLength,
-            writingStyle: state.writingStyle
+            comment: state.comment.trim()
         });
 
         // scriptタグを作成してJSONPリクエスト
